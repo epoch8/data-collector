@@ -1,0 +1,654 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "АИС Монолит — внешние промеры",
+    "version": "2.0",
+    "description": "API принимает 15 числовых промеров и 11 качественных признаков в составе протокола. Откройте POST protocols/ — там полные примеры для коровы, быка и молодняка. Для вызова методов нажмите Authorize и вставьте access token клиента промеров."
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/api/v2/measurements/me/": {
+      "get": {
+        "summary": "Профиль и хозяйства",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется токен"
+          },
+          "403": {
+            "description": "Нет доступа к интеграции"
+          }
+        }
+      }
+    },
+    "/api/v2/measurements/animals/lookup/": {
+      "get": {
+        "summary": "Найти животное",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Animal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется токен"
+          },
+          "403": {
+            "description": "Нет доступа к интеграции"
+          },
+          "400": {
+            "description": "Неверные параметры"
+          },
+          "404": {
+            "description": "Животное недоступно"
+          },
+          "409": {
+            "description": "Конфликт метки или состояния"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "farm_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "label_type_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false
+          }
+        ]
+      }
+    },
+    "/api/v2/measurements/protocols/": {
+      "post": {
+        "summary": "Отправить промер и фотографии",
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется токен"
+          },
+          "403": {
+            "description": "Нет доступа к интеграции"
+          },
+          "400": {
+            "description": "Неверный протокол или файл"
+          },
+          "404": {
+            "description": "Животное недоступно"
+          },
+          "409": {
+            "description": "Конфликт данных или версии"
+          },
+          "200": {
+            "description": "Повтор уже принятой версии",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          }
+        },
+        "description": "Один запрос принимает целый протокол животного с массивами metrics и traits и фотографиями. Ниже перечислены все 15 промеров и 11 качественных признаков.\n\nИспользуйте farm_id, tag и animal_id из результата поиска животного. Фотографии актуального измерения заменяют предыдущий набор после успешного приёма.\n\nВ Try it out вставьте JSON в поле protocol и приложите файлы в поля ракурсов, перечисленных в photo_views. Для передачи без файлов задайте photo_views: [].\n\n### Числовые показатели\n\n| Код | Показатель | Единица |\n|---|---|---|\n| `live_weight` | Живая масса | кг |\n| `rump_height` | Высота в крестце | см |\n| `withers_height` | Высота в холке | см |\n| `chest_depth` | Глубина груди или туловища | см |\n| `chest_width` | Ширина груди за лопатками | см |\n| `hook_width` | Ширина в маклоках | см |\n| `pin_width` | Ширина в седалищных буграх | см |\n| `body_length` | Косая длина туловища | см |\n| `rump_length` | Косая боковая длина зада | см |\n| `chest_girth` | Обхват груди за лопатками | см |\n| `cannon_girth` | Обхват пясти | см |\n| `rump_half_girth` | Полуобхват зада | см |\n| `head_length` | Длина головы | см |\n| `forehead_length` | Длина лба | см |\n| `forehead_width` | Наибольшая ширина лба | см |\n\n### Качественные признаки\n\n| Код | Признак | Категории |\n|---|---|---|\n| `breed_type` | Общий вид, развитие и тип породы | Коровы, Быки |\n| `young_musculature` | Общая мускулатура | Молодняк |\n| `musculature` | Мускулатура | Коровы, Быки |\n| `head_neck` | Голова и шея | Коровы, Быки |\n| `chest` | Грудь | Коровы, Быки, Молодняк |\n| `topline` | Холка, спина, поясница | Коровы, Быки, Молодняк |\n| `rump` | Крестец | Коровы, Быки, Молодняк |\n| `thighs` | Окорока | Коровы, Быки, Молодняк |\n| `udder` | Вымя | Коровы |\n| `scrotum` | Мошонка | Быки |\n| `limbs` | Конечности | Коровы, Быки |\n\nМожно передавать неполный набор показателей. Для ручного исправления передайте method: manual, value и manual с одинаковым итогом, сохранив исходное automatic, если оно известно.\n\n### Пример запроса — Коровы\n\n```json\n{\n  \"external_id\": \"d5e7c6f0-5fa2-4b96-95e6-7c8d5a376901\",\n  \"revision\": 1,\n  \"farm_id\": 45,\n  \"tag\": \"22173\",\n  \"animal_id\": 14019,\n  \"category\": \"cow\",\n  \"project\": \"Учёт промеров\",\n  \"session\": \"Выезд 20 ноября 2026\",\n  \"measured_at\": \"2026-11-20T10:00:00+03:00\",\n  \"sent_at\": \"2026-11-20T10:05:00+03:00\",\n  \"metrics\": [\n    {\n      \"code\": \"live_weight\",\n      \"method\": \"automatic\",\n      \"value\": \"480\",\n      \"automatic\": \"480\"\n    },\n    {\n      \"code\": \"rump_height\",\n      \"method\": \"automatic\",\n      \"value\": \"138\",\n      \"automatic\": \"138\"\n    },\n    {\n      \"code\": \"withers_height\",\n      \"method\": \"automatic\",\n      \"value\": \"134\",\n      \"automatic\": \"134\"\n    },\n    {\n      \"code\": \"chest_depth\",\n      \"method\": \"automatic\",\n      \"value\": \"68\",\n      \"automatic\": \"68\"\n    },\n    {\n      \"code\": \"chest_width\",\n      \"method\": \"automatic\",\n      \"value\": \"44\",\n      \"automatic\": \"44\"\n    },\n    {\n      \"code\": \"hook_width\",\n      \"method\": \"automatic\",\n      \"value\": \"50\",\n      \"automatic\": \"50\"\n    },\n    {\n      \"code\": \"pin_width\",\n      \"method\": \"automatic\",\n      \"value\": \"32\",\n      \"automatic\": \"32\"\n    },\n    {\n      \"code\": \"body_length\",\n      \"method\": \"automatic\",\n      \"value\": \"155\",\n      \"automatic\": \"155\"\n    },\n    {\n      \"code\": \"rump_length\",\n      \"method\": \"automatic\",\n      \"value\": \"48\",\n      \"automatic\": \"48\"\n    },\n    {\n      \"code\": \"chest_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"190\",\n      \"automatic\": \"190\"\n    },\n    {\n      \"code\": \"cannon_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"20\",\n      \"automatic\": \"20\"\n    },\n    {\n      \"code\": \"rump_half_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"110\",\n      \"automatic\": \"110\"\n    },\n    {\n      \"code\": \"head_length\",\n      \"method\": \"automatic\",\n      \"value\": \"52\",\n      \"automatic\": \"52\"\n    },\n    {\n      \"code\": \"forehead_length\",\n      \"method\": \"automatic\",\n      \"value\": \"24\",\n      \"automatic\": \"24\"\n    },\n    {\n      \"code\": \"forehead_width\",\n      \"method\": \"automatic\",\n      \"value\": \"22\",\n      \"automatic\": \"22\"\n    }\n  ],\n  \"traits\": [\n    {\n      \"code\": \"breed_type\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"musculature\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"head_neck\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"chest\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"topline\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"rump\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"thighs\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"udder\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"limbs\",\n      \"score\": \"4\"\n    }\n  ],\n  \"photo_views\": [\n    \"left\"\n  ]\n}\n```\n\n### Пример запроса — Быки\n\n```json\n{\n  \"external_id\": \"d5e7c6f0-5fa2-4b96-95e6-7c8d5a376902\",\n  \"revision\": 1,\n  \"farm_id\": 45,\n  \"tag\": \"22173\",\n  \"animal_id\": 14019,\n  \"category\": \"bull\",\n  \"project\": \"Учёт промеров\",\n  \"session\": \"Выезд 20 ноября 2026\",\n  \"measured_at\": \"2026-11-20T10:00:00+03:00\",\n  \"sent_at\": \"2026-11-20T10:05:00+03:00\",\n  \"metrics\": [\n    {\n      \"code\": \"live_weight\",\n      \"method\": \"automatic\",\n      \"value\": \"480\",\n      \"automatic\": \"480\"\n    },\n    {\n      \"code\": \"rump_height\",\n      \"method\": \"automatic\",\n      \"value\": \"138\",\n      \"automatic\": \"138\"\n    },\n    {\n      \"code\": \"withers_height\",\n      \"method\": \"automatic\",\n      \"value\": \"134\",\n      \"automatic\": \"134\"\n    },\n    {\n      \"code\": \"chest_depth\",\n      \"method\": \"automatic\",\n      \"value\": \"68\",\n      \"automatic\": \"68\"\n    },\n    {\n      \"code\": \"chest_width\",\n      \"method\": \"automatic\",\n      \"value\": \"44\",\n      \"automatic\": \"44\"\n    },\n    {\n      \"code\": \"hook_width\",\n      \"method\": \"automatic\",\n      \"value\": \"50\",\n      \"automatic\": \"50\"\n    },\n    {\n      \"code\": \"pin_width\",\n      \"method\": \"automatic\",\n      \"value\": \"32\",\n      \"automatic\": \"32\"\n    },\n    {\n      \"code\": \"body_length\",\n      \"method\": \"automatic\",\n      \"value\": \"155\",\n      \"automatic\": \"155\"\n    },\n    {\n      \"code\": \"rump_length\",\n      \"method\": \"automatic\",\n      \"value\": \"48\",\n      \"automatic\": \"48\"\n    },\n    {\n      \"code\": \"chest_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"190\",\n      \"automatic\": \"190\"\n    },\n    {\n      \"code\": \"cannon_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"20\",\n      \"automatic\": \"20\"\n    },\n    {\n      \"code\": \"rump_half_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"110\",\n      \"automatic\": \"110\"\n    },\n    {\n      \"code\": \"head_length\",\n      \"method\": \"automatic\",\n      \"value\": \"52\",\n      \"automatic\": \"52\"\n    },\n    {\n      \"code\": \"forehead_length\",\n      \"method\": \"automatic\",\n      \"value\": \"24\",\n      \"automatic\": \"24\"\n    },\n    {\n      \"code\": \"forehead_width\",\n      \"method\": \"automatic\",\n      \"value\": \"22\",\n      \"automatic\": \"22\"\n    }\n  ],\n  \"traits\": [\n    {\n      \"code\": \"breed_type\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"musculature\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"head_neck\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"chest\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"topline\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"rump\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"thighs\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"scrotum\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"limbs\",\n      \"score\": \"4\"\n    }\n  ],\n  \"photo_views\": [\n    \"left\"\n  ]\n}\n```\n\n### Пример запроса — Молодняк\n\n```json\n{\n  \"external_id\": \"d5e7c6f0-5fa2-4b96-95e6-7c8d5a376903\",\n  \"revision\": 1,\n  \"farm_id\": 45,\n  \"tag\": \"22173\",\n  \"animal_id\": 14019,\n  \"category\": \"young\",\n  \"project\": \"Учёт промеров\",\n  \"session\": \"Выезд 20 ноября 2026\",\n  \"measured_at\": \"2026-11-20T10:00:00+03:00\",\n  \"sent_at\": \"2026-11-20T10:05:00+03:00\",\n  \"metrics\": [\n    {\n      \"code\": \"live_weight\",\n      \"method\": \"automatic\",\n      \"value\": \"480\",\n      \"automatic\": \"480\"\n    },\n    {\n      \"code\": \"rump_height\",\n      \"method\": \"automatic\",\n      \"value\": \"138\",\n      \"automatic\": \"138\"\n    },\n    {\n      \"code\": \"withers_height\",\n      \"method\": \"automatic\",\n      \"value\": \"134\",\n      \"automatic\": \"134\"\n    },\n    {\n      \"code\": \"chest_depth\",\n      \"method\": \"automatic\",\n      \"value\": \"68\",\n      \"automatic\": \"68\"\n    },\n    {\n      \"code\": \"chest_width\",\n      \"method\": \"automatic\",\n      \"value\": \"44\",\n      \"automatic\": \"44\"\n    },\n    {\n      \"code\": \"hook_width\",\n      \"method\": \"automatic\",\n      \"value\": \"50\",\n      \"automatic\": \"50\"\n    },\n    {\n      \"code\": \"pin_width\",\n      \"method\": \"automatic\",\n      \"value\": \"32\",\n      \"automatic\": \"32\"\n    },\n    {\n      \"code\": \"body_length\",\n      \"method\": \"automatic\",\n      \"value\": \"155\",\n      \"automatic\": \"155\"\n    },\n    {\n      \"code\": \"rump_length\",\n      \"method\": \"automatic\",\n      \"value\": \"48\",\n      \"automatic\": \"48\"\n    },\n    {\n      \"code\": \"chest_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"190\",\n      \"automatic\": \"190\"\n    },\n    {\n      \"code\": \"cannon_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"20\",\n      \"automatic\": \"20\"\n    },\n    {\n      \"code\": \"rump_half_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"110\",\n      \"automatic\": \"110\"\n    },\n    {\n      \"code\": \"head_length\",\n      \"method\": \"automatic\",\n      \"value\": \"52\",\n      \"automatic\": \"52\"\n    },\n    {\n      \"code\": \"forehead_length\",\n      \"method\": \"automatic\",\n      \"value\": \"24\",\n      \"automatic\": \"24\"\n    },\n    {\n      \"code\": \"forehead_width\",\n      \"method\": \"automatic\",\n      \"value\": \"22\",\n      \"automatic\": \"22\"\n    }\n  ],\n  \"traits\": [\n    {\n      \"code\": \"young_musculature\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"chest\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"topline\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"rump\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"thighs\",\n      \"score\": \"4\"\n    }\n  ],\n  \"photo_views\": [\n    \"left\"\n  ]\n}\n```",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MultipartProtocol"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/measurements/protocols/{external_id}/": {
+      "get": {
+        "summary": "Проверить квитанцию",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется токен"
+          },
+          "403": {
+            "description": "Нет доступа к интеграции"
+          },
+          "404": {
+            "description": "Протокол недоступен"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer"
+          },
+          "farms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "user_id",
+          "farms"
+        ]
+      },
+      "Animal": {
+        "type": "object",
+        "properties": {
+          "farm_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tag": {
+            "type": "string"
+          },
+          "label_type_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "animal_id": {
+            "type": "integer"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "breed": {
+            "type": "string",
+            "nullable": true
+          },
+          "gender": {
+            "type": "string",
+            "nullable": true
+          },
+          "birth_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "category": {
+            "enum": [
+              "cow",
+              "bull",
+              "young",
+              null
+            ],
+            "type": "string",
+            "description": "* `cow` - cow\n* `bull` - bull\n* `young` - young",
+            "nullable": true
+          },
+          "can_submit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "farm_id",
+          "tag",
+          "animal_id",
+          "nickname",
+          "breed",
+          "gender",
+          "birth_date",
+          "category",
+          "can_submit"
+        ]
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "protocol_id": {
+            "type": "integer"
+          },
+          "external_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "protocol_id",
+          "external_id",
+          "revision",
+          "received_at"
+        ]
+      },
+      "Protocol": {
+        "type": "object",
+        "properties": {
+          "farm_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tag": {
+            "type": "string"
+          },
+          "label_type_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "external_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 1
+          },
+          "animal_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "project": {
+            "type": "string"
+          },
+          "session": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "cow",
+              "bull",
+              "young"
+            ],
+            "type": "string",
+            "description": "* `cow` - cow\n* `bull` - bull\n* `young` - young"
+          },
+          "measured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "enum": [
+                    "live_weight",
+                    "rump_height",
+                    "withers_height",
+                    "chest_depth",
+                    "chest_width",
+                    "hook_width",
+                    "pin_width",
+                    "body_length",
+                    "rump_length",
+                    "chest_girth",
+                    "cannon_girth",
+                    "rump_half_girth",
+                    "head_length",
+                    "forehead_length",
+                    "forehead_width"
+                  ],
+                  "type": "string",
+                  "description": "* `live_weight` - live_weight\n* `rump_height` - rump_height\n* `withers_height` - withers_height\n* `chest_depth` - chest_depth\n* `chest_width` - chest_width\n* `hook_width` - hook_width\n* `pin_width` - pin_width\n* `body_length` - body_length\n* `rump_length` - rump_length\n* `chest_girth` - chest_girth\n* `cannon_girth` - cannon_girth\n* `rump_half_girth` - rump_half_girth\n* `head_length` - head_length\n* `forehead_length` - forehead_length\n* `forehead_width` - forehead_width"
+                },
+                "method": {
+                  "enum": [
+                    "automatic",
+                    "manual"
+                  ],
+                  "type": "string",
+                  "description": "* `automatic` - automatic\n* `manual` - manual"
+                },
+                "value": {
+                  "type": "string",
+                  "format": "decimal",
+                  "pattern": "^-?\\d{0,6}(?:\\.\\d{0,3})?$"
+                },
+                "automatic": {
+                  "type": "string",
+                  "format": "decimal",
+                  "pattern": "^-?\\d{0,6}(?:\\.\\d{0,3})?$"
+                },
+                "manual": {
+                  "type": "string",
+                  "format": "decimal",
+                  "pattern": "^-?\\d{0,6}(?:\\.\\d{0,3})?$"
+                }
+              },
+              "required": [
+                "code",
+                "method",
+                "value"
+              ]
+            },
+            "maxItems": 15,
+            "description": "До 15 показателей за одно измерение. Отсутствующий показатель не равен нулю. Итог value, источник method, исходные automatic/manual. Коды не повторяются."
+          },
+          "traits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "enum": [
+                    "breed_type",
+                    "young_musculature",
+                    "musculature",
+                    "head_neck",
+                    "chest",
+                    "topline",
+                    "rump",
+                    "thighs",
+                    "udder",
+                    "scrotum",
+                    "limbs"
+                  ],
+                  "type": "string",
+                  "description": "* `breed_type` - breed_type\n* `young_musculature` - young_musculature\n* `musculature` - musculature\n* `head_neck` - head_neck\n* `chest` - chest\n* `topline` - topline\n* `rump` - rump\n* `thighs` - thighs\n* `udder` - udder\n* `scrotum` - scrotum\n* `limbs` - limbs"
+                },
+                "score": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "score"
+              ]
+            },
+            "maxItems": 11,
+            "description": "Качественные оценки по категории животного. Вымя — коровы, мошонка — быки. score — переданная оценка, description — необязательное описание."
+          },
+          "photo_views": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "farm_id",
+          "tag",
+          "external_id",
+          "revision",
+          "animal_id",
+          "project",
+          "session",
+          "category",
+          "measured_at",
+          "sent_at",
+          "metrics",
+          "traits",
+          "photo_views"
+        ],
+        "example": {
+          "external_id": "d5e7c6f0-5fa2-4b96-95e6-7c8d5a376901",
+          "revision": 1,
+          "farm_id": 45,
+          "tag": "22173",
+          "animal_id": 14019,
+          "category": "cow",
+          "project": "Учёт промеров",
+          "session": "Выезд 20 ноября 2026",
+          "measured_at": "2026-11-20T10:00:00+03:00",
+          "sent_at": "2026-11-20T10:05:00+03:00",
+          "metrics": [
+            {
+              "code": "live_weight",
+              "method": "automatic",
+              "value": "480",
+              "automatic": "480"
+            },
+            {
+              "code": "rump_height",
+              "method": "automatic",
+              "value": "138",
+              "automatic": "138"
+            },
+            {
+              "code": "withers_height",
+              "method": "automatic",
+              "value": "134",
+              "automatic": "134"
+            },
+            {
+              "code": "chest_depth",
+              "method": "automatic",
+              "value": "68",
+              "automatic": "68"
+            },
+            {
+              "code": "chest_width",
+              "method": "automatic",
+              "value": "44",
+              "automatic": "44"
+            },
+            {
+              "code": "hook_width",
+              "method": "automatic",
+              "value": "50",
+              "automatic": "50"
+            },
+            {
+              "code": "pin_width",
+              "method": "automatic",
+              "value": "32",
+              "automatic": "32"
+            },
+            {
+              "code": "body_length",
+              "method": "automatic",
+              "value": "155",
+              "automatic": "155"
+            },
+            {
+              "code": "rump_length",
+              "method": "automatic",
+              "value": "48",
+              "automatic": "48"
+            },
+            {
+              "code": "chest_girth",
+              "method": "automatic",
+              "value": "190",
+              "automatic": "190"
+            },
+            {
+              "code": "cannon_girth",
+              "method": "automatic",
+              "value": "20",
+              "automatic": "20"
+            },
+            {
+              "code": "rump_half_girth",
+              "method": "automatic",
+              "value": "110",
+              "automatic": "110"
+            },
+            {
+              "code": "head_length",
+              "method": "automatic",
+              "value": "52",
+              "automatic": "52"
+            },
+            {
+              "code": "forehead_length",
+              "method": "automatic",
+              "value": "24",
+              "automatic": "24"
+            },
+            {
+              "code": "forehead_width",
+              "method": "automatic",
+              "value": "22",
+              "automatic": "22"
+            }
+          ],
+          "traits": [
+            {
+              "code": "breed_type",
+              "score": "4"
+            },
+            {
+              "code": "musculature",
+              "score": "4"
+            },
+            {
+              "code": "head_neck",
+              "score": "4"
+            },
+            {
+              "code": "chest",
+              "score": "4"
+            },
+            {
+              "code": "topline",
+              "score": "4"
+            },
+            {
+              "code": "rump",
+              "score": "4"
+            },
+            {
+              "code": "thighs",
+              "score": "4"
+            },
+            {
+              "code": "udder",
+              "score": "4"
+            },
+            {
+              "code": "limbs",
+              "score": "4"
+            }
+          ],
+          "photo_views": [
+            "left"
+          ]
+        }
+      },
+      "MultipartProtocol": {
+        "type": "object",
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "description": "JSON протокола. Имена частей с файлами совпадают с photo_views. Структура — Protocol в разделе Schemas.",
+            "example": "{\n  \"external_id\": \"d5e7c6f0-5fa2-4b96-95e6-7c8d5a376901\",\n  \"revision\": 1,\n  \"farm_id\": 45,\n  \"tag\": \"22173\",\n  \"animal_id\": 14019,\n  \"category\": \"cow\",\n  \"project\": \"Учёт промеров\",\n  \"session\": \"Выезд 20 ноября 2026\",\n  \"measured_at\": \"2026-11-20T10:00:00+03:00\",\n  \"sent_at\": \"2026-11-20T10:05:00+03:00\",\n  \"metrics\": [\n    {\n      \"code\": \"live_weight\",\n      \"method\": \"automatic\",\n      \"value\": \"480\",\n      \"automatic\": \"480\"\n    },\n    {\n      \"code\": \"rump_height\",\n      \"method\": \"automatic\",\n      \"value\": \"138\",\n      \"automatic\": \"138\"\n    },\n    {\n      \"code\": \"withers_height\",\n      \"method\": \"automatic\",\n      \"value\": \"134\",\n      \"automatic\": \"134\"\n    },\n    {\n      \"code\": \"chest_depth\",\n      \"method\": \"automatic\",\n      \"value\": \"68\",\n      \"automatic\": \"68\"\n    },\n    {\n      \"code\": \"chest_width\",\n      \"method\": \"automatic\",\n      \"value\": \"44\",\n      \"automatic\": \"44\"\n    },\n    {\n      \"code\": \"hook_width\",\n      \"method\": \"automatic\",\n      \"value\": \"50\",\n      \"automatic\": \"50\"\n    },\n    {\n      \"code\": \"pin_width\",\n      \"method\": \"automatic\",\n      \"value\": \"32\",\n      \"automatic\": \"32\"\n    },\n    {\n      \"code\": \"body_length\",\n      \"method\": \"automatic\",\n      \"value\": \"155\",\n      \"automatic\": \"155\"\n    },\n    {\n      \"code\": \"rump_length\",\n      \"method\": \"automatic\",\n      \"value\": \"48\",\n      \"automatic\": \"48\"\n    },\n    {\n      \"code\": \"chest_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"190\",\n      \"automatic\": \"190\"\n    },\n    {\n      \"code\": \"cannon_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"20\",\n      \"automatic\": \"20\"\n    },\n    {\n      \"code\": \"rump_half_girth\",\n      \"method\": \"automatic\",\n      \"value\": \"110\",\n      \"automatic\": \"110\"\n    },\n    {\n      \"code\": \"head_length\",\n      \"method\": \"automatic\",\n      \"value\": \"52\",\n      \"automatic\": \"52\"\n    },\n    {\n      \"code\": \"forehead_length\",\n      \"method\": \"automatic\",\n      \"value\": \"24\",\n      \"automatic\": \"24\"\n    },\n    {\n      \"code\": \"forehead_width\",\n      \"method\": \"automatic\",\n      \"value\": \"22\",\n      \"automatic\": \"22\"\n    }\n  ],\n  \"traits\": [\n    {\n      \"code\": \"breed_type\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"musculature\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"head_neck\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"chest\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"topline\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"rump\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"thighs\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"udder\",\n      \"score\": \"4\"\n    },\n    {\n      \"code\": \"limbs\",\n      \"score\": \"4\"\n    }\n  ],\n  \"photo_views\": [\n    \"left\"\n  ]\n}"
+          },
+          "left": {
+            "type": "string",
+            "format": "binary"
+          },
+          "right": {
+            "type": "string",
+            "format": "binary"
+          },
+          "front": {
+            "type": "string",
+            "format": "binary"
+          },
+          "rear": {
+            "type": "string",
+            "format": "binary"
+          },
+          "top": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "required": [
+          "protocol"
+        ],
+        "additionalProperties": {
+          "type": "string",
+          "format": "binary"
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

@@ -272,6 +272,26 @@ def project_detail(request, project_id: str):
 
 
 @staff_only
+@require_POST
+def project_monolit_farm(request, project_id: str):
+    """Сохранить farm_id хозяйства в АИС «Монолит»."""
+    project = get_object_or_404(Project, project_id=project_id)
+    raw = (request.POST.get("monolit_farm_id") or "").strip()
+    if not raw:
+        project.monolit_farm_id = None
+        project.save(update_fields=["monolit_farm_id", "updated_at"])
+        messages.success(request, _("farm_id АИС «Монолит» очищен."))
+        return redirect("ui_project_detail", project_id=project_id)
+    if not raw.isdigit() or int(raw) < 1:
+        messages.error(request, _("farm_id должен быть целым числом больше 0."))
+        return redirect("ui_project_detail", project_id=project_id)
+    project.monolit_farm_id = int(raw)
+    project.save(update_fields=["monolit_farm_id", "updated_at"])
+    messages.success(request, _("farm_id АИС «Монолит» сохранён."))
+    return redirect("ui_project_detail", project_id=project_id)
+
+
+@staff_only
 @require_http_methods(["GET", "POST"])
 def project_update_ssh_key(request, project_id: str):
     project = get_object_or_404(Project, project_id=project_id)
@@ -1001,6 +1021,11 @@ def package_workspace(request, project_id: str, package_id: str):
         form_id=pas.manifest_form_id(manifest),
     )
     protocol_ctx = protocol.draft_to_template_context(protocol_draft)
+    from . import monolit_protocol as monolit
+
+    monolit_category = monolit.resolve_category(pas.manifest_form_id(manifest))
+    monolit_animal_tag = monolit.animal_tag_from_draft(protocol_draft)
+    monolit_project = Project.objects.filter(project_id=project_id).first()
 
     return render(
         request,
@@ -1031,6 +1056,12 @@ def package_workspace(request, project_id: str, package_id: str):
             "protocol_export_url": reverse(
                 "ui_package_protocol_export", args=[project_id, package_id],
             ),
+            "protocol_monolit_url": reverse(
+                "ui_package_protocol_monolit_stub", args=[project_id, package_id],
+            ),
+            "monolit_farm_id": monolit_project.monolit_farm_id if monolit_project else None,
+            "monolit_category": monolit_category or "",
+            "monolit_animal_tag": monolit_animal_tag,
             "protocol": protocol_ctx,
             "verifier_email": _ui_verifier_email(request),
         },
@@ -1261,6 +1292,91 @@ def package_protocol_export(request, project_id: str, package_id: str):
     resp["Content-Disposition"] = f'attachment; filename="{filename}"'
     resp["Content-Length"] = str(len(zip_bytes))
     return resp
+
+
+@packages_ui_required
+@require_POST
+def package_protocol_monolit_stub(request, project_id: str, package_id: str):
+    """Заглушка экспорта в АИС «Монолит»: собирает JSON пакета, HTTP не вызывает."""
+    denied = _forbid_package_project(request, project_id)
+    if denied is not None:
+        return denied
+
+    from . import monolit_protocol as monolit
+    from . import protocol_service as protocol
+
+    project = get_object_or_404(Project, project_id=project_id)
+    body, err = pas.get_workspace(project_id, package_id, preview_prefix="/ui/api/v1")
+    if err is not None:
+        raise Http404("Package not found")
+
+    manifest = body["manifest"]
+    config = body["project_config"]
+    data = manifest.get("data") if isinstance(manifest.get("data"), dict) else {}
+    form_id = pas.manifest_form_id(manifest)
+    draft = protocol.build_protocol_draft(
+        project_id,
+        package_id,
+        config=config,
+        data=data,
+        blobs=body.get("blobs") or [],
+        editable=False,
+        form_id=form_id,
+    )
+
+    category = monolit.resolve_category(form_id)
+    tag = monolit.animal_tag_from_draft(draft)
+    farm_id = project.monolit_farm_id
+    problems: list[str] = []
+    if not farm_id:
+        problems.append("На карточке проекта не задан farm_id.")
+    if not tag:
+        problems.append("В форме пакета пустой ID животного.")
+    if category is None:
+        problems.append(f"Форма «{form_id or '—'}» не относится к cow / bull / young.")
+    animal_id = int(tag) if tag.isdigit() else None
+    if tag and animal_id is None:
+        problems.append("ID животного в форме должен быть числом (заглушка без lookup в Монолите).")
+
+    if problems or category is None or animal_id is None or not farm_id:
+        return JsonResponse(
+            {
+                "stub": True,
+                "ok": False,
+                "error": " ".join(problems),
+                "farm_id": farm_id,
+                "tag": tag,
+                "category": category,
+                "form_id": form_id,
+            },
+            status=400,
+        )
+
+    payload = monolit.build_monolit_protocol_payload(
+        draft,
+        monolit.MonolitAnimalRef(
+            farm_id=int(farm_id),
+            tag=tag,
+            animal_id=animal_id,
+            category=category,
+        ),
+        project=project.name,
+        session=package_id,
+    )
+    return JsonResponse(
+        {
+            "stub": True,
+            "ok": True,
+            "message": "Заглушка: в АИС «Монолит» ничего не отправлялось.",
+            "receipt": {
+                "http_status": 201,
+                "status": "accepted",
+                "protocol_id": None,
+                "external_id": payload["external_id"],
+            },
+            "protocol": payload,
+        }
+    )
 
 
 @packages_ui_required

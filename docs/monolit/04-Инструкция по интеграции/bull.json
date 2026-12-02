@@ -1,0 +1,145 @@
+{
+  "external_id": "d5e7c6f0-5fa2-4b96-95e6-7c8d5a376902",
+  "revision": 1,
+  "farm_id": 45,
+  "tag": "22173",
+  "animal_id": 14019,
+  "category": "bull",
+  "project": "Учёт промеров",
+  "session": "Выезд 20 ноября 2026",
+  "measured_at": "2026-11-20T10:00:00+03:00",
+  "sent_at": "2026-11-20T10:05:00+03:00",
+  "metrics": [
+    {
+      "code": "live_weight",
+      "method": "automatic",
+      "value": "480",
+      "automatic": "480"
+    },
+    {
+      "code": "rump_height",
+      "method": "automatic",
+      "value": "138",
+      "automatic": "138"
+    },
+    {
+      "code": "withers_height",
+      "method": "automatic",
+      "value": "134",
+      "automatic": "134"
+    },
+    {
+      "code": "chest_depth",
+      "method": "automatic",
+      "value": "68",
+      "automatic": "68"
+    },
+    {
+      "code": "chest_width",
+      "method": "automatic",
+      "value": "44",
+      "automatic": "44"
+    },
+    {
+      "code": "hook_width",
+      "method": "automatic",
+      "value": "50",
+      "automatic": "50"
+    },
+    {
+      "code": "pin_width",
+      "method": "automatic",
+      "value": "32",
+      "automatic": "32"
+    },
+    {
+      "code": "body_length",
+      "method": "automatic",
+      "value": "155",
+      "automatic": "155"
+    },
+    {
+      "code": "rump_length",
+      "method": "automatic",
+      "value": "48",
+      "automatic": "48"
+    },
+    {
+      "code": "chest_girth",
+      "method": "automatic",
+      "value": "190",
+      "automatic": "190"
+    },
+    {
+      "code": "cannon_girth",
+      "method": "automatic",
+      "value": "20",
+      "automatic": "20"
+    },
+    {
+      "code": "rump_half_girth",
+      "method": "automatic",
+      "value": "110",
+      "automatic": "110"
+    },
+    {
+      "code": "head_length",
+      "method": "automatic",
+      "value": "52",
+      "automatic": "52"
+    },
+    {
+      "code": "forehead_length",
+      "method": "automatic",
+      "value": "24",
+      "automatic": "24"
+    },
+    {
+      "code": "forehead_width",
+      "method": "automatic",
+      "value": "22",
+      "automatic": "22"
+    }
+  ],
+  "traits": [
+    {
+      "code": "breed_type",
+      "score": "4"
+    },
+    {
+      "code": "musculature",
+      "score": "4"
+    },
+    {
+      "code": "head_neck",
+      "score": "4"
+    },
+    {
+      "code": "chest",
+      "score": "4"
+    },
+    {
+      "code": "topline",
+      "score": "4"
+    },
+    {
+      "code": "rump",
+      "score": "4"
+    },
+    {
+      "code": "thighs",
+      "score": "4"
+    },
+    {
+      "code": "scrotum",
+      "score": "4"
+    },
+    {
+      "code": "limbs",
+      "score": "4"
+    }
+  ],
+  "photo_views": [
+    "left"
+  ]
+}

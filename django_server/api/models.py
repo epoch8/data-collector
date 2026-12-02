@@ -112,6 +112,11 @@ class Project(models.Model):
             "Редактируется в UI; секрет шифруется Fernet."
         ),
     )
+    monolit_farm_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="ID хозяйства в АИС «Монолит» (farm_id). Задаётся на карточке проекта.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

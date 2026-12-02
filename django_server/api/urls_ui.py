@@ -32,6 +32,11 @@ urlpatterns = [
         name="ui_project_git_settings",
     ),
     path(
+        "projects/<str:project_id>/monolit-farm/",
+        views_ui.project_monolit_farm,
+        name="ui_project_monolit_farm",
+    ),
+    path(
         "projects/<str:project_id>/storage-settings/",
         views_ui.project_storage_settings,
         name="ui_project_storage_settings",
@@ -100,6 +105,11 @@ urlpatterns = [
         "projects/<str:project_id>/packages/<str:package_id>/protocol.zip",
         views_ui.package_protocol_export,
         name="ui_package_protocol_export",
+    ),
+    path(
+        "projects/<str:project_id>/packages/<str:package_id>/monolit/",
+        views_ui.package_protocol_monolit_stub,
+        name="ui_package_protocol_monolit_stub",
     ),
     path(
         "projects/<str:project_id>/packages/<str:package_id>/blobs/<path:logical_path>/",

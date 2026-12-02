@@ -101,6 +101,27 @@
       {% endif %}
     </div>
   </div>
+  <div class="col-lg-12">
+    <div class="card p-4">
+      <div class="ui-card-title"><i class="bi bi-signpost-split me-1"></i>{% trans "АИС «Монолит»" %}</div>
+      <p class="small ui-muted mb-3">{% trans "ID хозяйства (farm_id). Тот же номер, что в Монолите. ID животного и категория берутся из пакета." %}</p>
+      {% if is_staff %}
+      <form method="post" action="{% url 'ui_project_monolit_farm' project.project_id %}" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <div class="col-sm-4 col-md-3">
+          <label class="form-label small" for="monolit-farm-id">farm_id</label>
+          <input class="form-control" id="monolit-farm-id" name="monolit_farm_id" inputmode="numeric"
+                 value="{{ project.monolit_farm_id|default:'' }}" placeholder="45">
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-outline-light btn-sm">{% trans "Сохранить" %}</button>
+        </div>
+      </form>
+      {% else %}
+      <code>{{ project.monolit_farm_id|default:"—" }}</code>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 {% if is_staff %}

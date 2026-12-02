@@ -153,6 +153,32 @@
     });
   }
 
+  var monolitBtn = document.getElementById("pkgMonolitExport");
+  var monolitOut = document.getElementById("pkgMonolitResult");
+  if (monolitBtn && monolitOut) {
+    monolitBtn.addEventListener("click", function () {
+      var csrf = document.querySelector("#pkgForm input[name=csrfmiddlewaretoken]");
+      monolitBtn.disabled = true;
+      monolitOut.hidden = false;
+      monolitOut.textContent = "…";
+      fetch(monolitBtn.getAttribute("data-url"), {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": csrf ? csrf.value : "",
+          "Accept": "application/json",
+        },
+      })
+        .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+        .then(function (res) {
+          monolitOut.textContent = JSON.stringify(res.data, null, 2);
+        })
+        .catch(function (err) {
+          monolitOut.textContent = String(err);
+        })
+        .then(function () { monolitBtn.disabled = false; });
+    });
+  }
+
   // Превью-миниатюры: даунскейл только для отображения
   if (window.PkgDisplayImage) {
     Array.prototype.forEach.call(

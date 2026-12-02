@@ -201,8 +201,18 @@
                       id="pkgProtocolExportBtn">
                 <i class="bi bi-file-earmark-zip me-1"></i>{% trans "Скачать ZIP" %}
               </button>
+              <button type="button" class="btn btn-outline-warning btn-sm" id="pkgMonolitExport"
+                      data-url="{{ protocol_monolit_url }}">
+                <i class="bi bi-box-arrow-up-right me-1"></i>{% trans "Экспорт в АИС Монолит" %}
+              </button>
             </div>
           </div>
+          <p class="small ui-muted mb-2">
+            {% trans "farm_id" %}: <code>{{ monolit_farm_id|default:"—" }}</code>
+            · {% trans "ID животного" %}: <code>{{ monolit_animal_tag|default:"—" }}</code>
+            · {% trans "категория" %}: <code>{{ monolit_category|default:"—" }}</code>
+          </p>
+          <pre id="pkgMonolitResult" class="small ui-code-block rounded p-2 mb-3" hidden></pre>
 
           <div class="pkg-protocol__layout">
             <div class="pkg-protocol__form">
