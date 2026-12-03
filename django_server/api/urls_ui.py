@@ -10,6 +10,11 @@ urlpatterns = [
     path("login/firebase/", ui_firebase_login, name="ui_login_firebase"),
     path("login/submit/", ui_staff_login_api, name="ui_login_submit"),
     path("logout/", views_ui.ui_logout, name="ui_logout"),
+    # АИС «Монолит» OIDC: callback/ — redirect_uri, регистрируется в Монолите.
+    path("monolit/login/", views_ui.monolit_login, name="ui_monolit_login"),
+    path("monolit/callback/", views_ui.monolit_callback, name="ui_monolit_callback"),
+    path("monolit/logout/", views_ui.monolit_logout, name="ui_monolit_logout"),
+    path("monolit/status/", views_ui.monolit_status, name="ui_monolit_status"),
     path("users/", views_ui.collector_user_list, name="ui_collector_user_list"),
     path("users/sync-firebase/", views_ui.collector_user_sync_firebase, name="ui_collector_user_sync_firebase"),
     path("users/<int:pk>/", views_ui.collector_user_detail, name="ui_collector_user_detail"),
@@ -108,8 +113,8 @@ urlpatterns = [
     ),
     path(
         "projects/<str:project_id>/packages/<str:package_id>/monolit/",
-        views_ui.package_protocol_monolit_stub,
-        name="ui_package_protocol_monolit_stub",
+        views_ui.package_protocol_monolit_export,
+        name="ui_package_protocol_monolit_export",
     ),
     path(
         "projects/<str:project_id>/packages/<str:package_id>/blobs/<path:logical_path>/",

@@ -155,6 +155,22 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 API_BEARER_TOKEN = os.environ.get("API_BEARER_TOKEN", "").strip() or None
 
+# АИС «Монолит»: OIDC Authorization Code + PKCE (публичный клиент, без секрета) и API v2.
+# MONOLIT_REDIRECT_URI должен побайтно совпадать с адресом, зарегистрированным в Монолите
+# (https://<host>/ui/monolit/callback/). Пусто — строится из входящего запроса.
+MONOLIT_BASE_URL = os.environ.get("MONOLIT_BASE_URL", "https://iasmonolit.ru").strip().rstrip("/")
+MONOLIT_OIDC_DISCOVERY_URL = os.environ.get("MONOLIT_OIDC_DISCOVERY_URL", "").strip() or (
+    f"{MONOLIT_BASE_URL}/integrations/auth/.well-known/openid-configuration"
+)
+MONOLIT_API_BASE_URL = os.environ.get("MONOLIT_API_BASE_URL", "").strip() or (
+    f"{MONOLIT_BASE_URL}/api/v2/measurements/"
+)
+MONOLIT_CLIENT_ID = (
+    os.environ.get("MONOLIT_CLIENT_ID", "").strip() or "monolit-field-measurements"
+)
+MONOLIT_REDIRECT_URI = os.environ.get("MONOLIT_REDIRECT_URI", "").strip()
+MONOLIT_HTTP_TIMEOUT_SEC = float(os.environ.get("MONOLIT_HTTP_TIMEOUT_SEC", "30"))
+
 # Если задан — все маршруты api/urls.py проксируются на этот сервер
 # (например https://cloud.datapipe.dev) с Authorization: Bearer DATAPIPE_API_TOKEN.
 DATAPIPE_PROXY_URL = os.environ.get("DATAPIPE_PROXY_URL", "").strip() or None

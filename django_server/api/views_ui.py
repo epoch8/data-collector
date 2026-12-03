@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from django.conf import settings
@@ -1057,7 +1058,7 @@ def package_workspace(request, project_id: str, package_id: str):
                 "ui_package_protocol_export", args=[project_id, package_id],
             ),
             "protocol_monolit_url": reverse(
-                "ui_package_protocol_monolit_stub", args=[project_id, package_id],
+                "ui_package_protocol_monolit_export", args=[project_id, package_id],
             ),
             "monolit_farm_id": monolit_project.monolit_farm_id if monolit_project else None,
             "monolit_category": monolit_category or "",
@@ -1294,14 +1295,111 @@ def package_protocol_export(request, project_id: str, package_id: str):
     return resp
 
 
+# --- АИС «Монолит»: OIDC-вход и экспорт протокола ---------------------------------
+
+
+def _safe_next(request, raw: str) -> str:
+    raw = (raw or "").strip()
+    if raw and url_has_allowed_host_and_scheme(
+        raw, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return raw
+    return ""
+
+
+@packages_ui_required
+@require_http_methods(["GET"])
+def monolit_login(request):
+    """Начать вход в Монолит: редирект на страницу авторизации (PKCE S256)."""
+    from . import monolit_client as mc
+
+    next_url = _safe_next(request, request.GET.get("next", ""))
+    try:
+        auth_url = mc.begin_authorization(request, next_url)
+    except mc.MonolitError as e:
+        messages.error(request, str(e))
+        return redirect(next_url or "ui_home")
+    return redirect(auth_url)
+
+
+@packages_ui_required
+@require_http_methods(["GET"])
+def monolit_callback(request):
+    """redirect_uri: Монолит возвращает сюда code и state."""
+    from . import monolit_client as mc
+
+    state = request.GET.get("state", "")
+    error = request.GET.get("error", "")
+    if error:
+        # Вход отменён/отклонён: убираем незавершённый state.
+        pending = mc._pending(request)
+        entry = pending.pop(state, None) if state else None
+        request.session[mc.SESSION_PENDING_KEY] = pending
+        desc = request.GET.get("error_description", "")
+        messages.error(request, _("Вход в АИС «Монолит» не выполнен: %s") % (desc or error))
+        return redirect(_safe_next(request, (entry or {}).get("next", "")) or "ui_home")
+    try:
+        next_url = mc.complete_authorization(
+            request, state=state, code=request.GET.get("code", "")
+        )
+    except mc.MonolitError as e:
+        messages.error(request, str(e))
+        return redirect("ui_home")
+    messages.success(request, _("Вход в АИС «Монолит» выполнен."))
+    return redirect(_safe_next(request, next_url) or "ui_home")
+
+
 @packages_ui_required
 @require_POST
-def package_protocol_monolit_stub(request, project_id: str, package_id: str):
-    """Заглушка экспорта в АИС «Монолит»: собирает JSON пакета, HTTP не вызывает."""
+def monolit_logout(request):
+    from . import monolit_client as mc
+
+    mc.clear_token(request)
+    if request.headers.get("Accept", "").startswith("application/json"):
+        return JsonResponse({"ok": True})
+    return redirect(_safe_next(request, request.POST.get("next", "")) or "ui_home")
+
+
+@packages_ui_required
+@require_http_methods(["GET"])
+def monolit_status(request):
+    """Состояние входа; ?me=1 — дополнительно GET me/ (проверка токена)."""
+    from . import monolit_client as mc
+
+    out = mc.token_status(request)
+    out["login_url"] = reverse("ui_monolit_login")
+    if out["connected"] and request.GET.get("me"):
+        try:
+            resp = mc.get_me(request)
+            out["me"] = resp.data
+            out["me_status"] = resp.status
+        except mc.MonolitAuthRequired:
+            out = {"connected": False, "login_url": out["login_url"]}
+        except mc.MonolitError as e:
+            out["error"] = str(e)
+    return JsonResponse(out)
+
+
+def _monolit_auth_required_response(request, message: str):
+    next_url = _safe_next(request, request.headers.get("X-Monolit-Next", ""))
+    login_url = reverse("ui_monolit_login")
+    if next_url:
+        login_url += "?" + urlencode({"next": next_url})
+    return JsonResponse(
+        {"ok": False, "auth_required": True, "error": message, "login_url": login_url},
+        status=401,
+    )
+
+
+@packages_ui_required
+@require_POST
+def package_protocol_monolit_export(request, project_id: str, package_id: str):
+    """Экспорт протокола пакета в АИС «Монолит»: lookup животного + POST protocols/."""
     denied = _forbid_package_project(request, project_id)
     if denied is not None:
         return denied
 
+    from . import monolit_client as mc
     from . import monolit_protocol as monolit
     from . import protocol_service as protocol
 
@@ -1334,48 +1432,89 @@ def package_protocol_monolit_stub(request, project_id: str, package_id: str):
         problems.append("В форме пакета пустой ID животного.")
     if category is None:
         problems.append(f"Форма «{form_id or '—'}» не относится к cow / bull / young.")
-    animal_id = int(tag) if tag.isdigit() else None
-    if tag and animal_id is None:
-        problems.append("ID животного в форме должен быть числом (заглушка без lookup в Монолите).")
-
-    if problems or category is None or animal_id is None or not farm_id:
+    if problems:
         return JsonResponse(
-            {
-                "stub": True,
-                "ok": False,
-                "error": " ".join(problems),
-                "farm_id": farm_id,
-                "tag": tag,
-                "category": category,
-                "form_id": form_id,
-            },
+            {"ok": False, "error": " ".join(problems), "farm_id": farm_id, "tag": tag,
+             "category": category, "form_id": form_id},
             status=400,
         )
 
-    payload = monolit.build_monolit_protocol_payload(
-        draft,
-        monolit.MonolitAnimalRef(
-            farm_id=int(farm_id),
-            tag=tag,
-            animal_id=animal_id,
-            category=category,
-        ),
-        project=project.name,
-        session=package_id,
-    )
+    try:
+        # 1. Поиск животного по хозяйству и точному номеру метки.
+        found = mc.lookup_animal(request, farm_id=int(farm_id), tag=tag)
+        animal = found.data if isinstance(found.data, dict) else {}
+        if not found.ok or not animal.get("animal_id"):
+            return JsonResponse(
+                {"ok": False, "stage": "lookup", "http_status": found.status,
+                 "error": f"Животное с меткой {tag} в хозяйстве {farm_id} не найдено "
+                          f"или недоступно (HTTP {found.status}).",
+                 "monolit": found.data},
+                status=502 if found.status >= 500 else 400,
+            )
+        remote_category = (animal.get("category") or "").strip().lower()
+        if remote_category and remote_category != category:
+            return JsonResponse(
+                {"ok": False, "stage": "lookup",
+                 "error": f"Категория в Монолите «{remote_category}» не совпадает с формой «{category}».",
+                 "animal": animal},
+                status=409,
+            )
+        if animal.get("can_submit") is False:
+            return JsonResponse(
+                {"ok": False, "stage": "lookup",
+                 "error": "Монолит не разрешает отправку протокола для этого животного.",
+                 "animal": animal},
+                status=403,
+            )
+
+        # 2. Протокол + фото.
+        payload = monolit.build_monolit_protocol_payload(
+            draft,
+            monolit.MonolitAnimalRef(
+                farm_id=int(farm_id),
+                tag=tag,
+                animal_id=int(animal["animal_id"]),
+                category=category,
+            ),
+            project=project.name,
+            session=package_id,
+        )
+        problems = monolit.validate_monolit_protocol_payload(payload)
+        if problems:
+            return JsonResponse(
+                {"ok": False, "stage": "validate", "error": "; ".join(problems),
+                 "protocol": payload},
+                status=400,
+            )
+        parts = monolit.select_photo_parts(draft)
+        blob_bytes: dict[str, bytes] = {}
+        for part in parts:
+            raw = protocol._read_blob_bytes(project_id, package_id, part.media.path)
+            if raw is not None:
+                blob_bytes[part.media.path] = raw
+        try:
+            photos = monolit.prepare_monolit_photos(parts, blob_bytes)
+        except ValueError as e:
+            return JsonResponse({"ok": False, "stage": "photos", "error": str(e)}, status=400)
+
+        sent = mc.submit_protocol(request, payload, photos)
+    except mc.MonolitAuthRequired as e:
+        return _monolit_auth_required_response(request, str(e))
+    except mc.MonolitError as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=502)
+
     return JsonResponse(
         {
-            "stub": True,
-            "ok": True,
-            "message": "Заглушка: в АИС «Монолит» ничего не отправлялось.",
-            "receipt": {
-                "http_status": 201,
-                "status": "accepted",
-                "protocol_id": None,
-                "external_id": payload["external_id"],
-            },
-            "protocol": payload,
-        }
+            "ok": sent.ok,
+            "stage": "submit",
+            "http_status": sent.status,
+            # 201 — принят впервые, 200 — точный повтор (прежняя квитанция)
+            "receipt": sent.data if sent.ok else None,
+            "error": None if sent.ok else sent.data,
+            "external_id": payload["external_id"],
+            "photo_views": payload["photo_views"],
+        },
+        status=200 if sent.ok else (502 if sent.status >= 500 else 400),
     )
 
 

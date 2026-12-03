@@ -166,10 +166,17 @@
         headers: {
           "X-CSRFToken": csrf ? csrf.value : "",
           "Accept": "application/json",
+          // куда вернуться после входа в Монолит (OIDC redirect → /ui/monolit/callback/)
+          "X-Monolit-Next": window.location.pathname + window.location.search,
         },
       })
-        .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+        .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, status: r.status, data: data }; }); })
         .then(function (res) {
+          if (res.status === 401 && res.data && res.data.auth_required && res.data.login_url) {
+            monolitOut.textContent = res.data.error || "Вход в АИС «Монолит»…";
+            window.location.href = res.data.login_url;
+            return;
+          }
           monolitOut.textContent = JSON.stringify(res.data, null, 2);
         })
         .catch(function (err) {
