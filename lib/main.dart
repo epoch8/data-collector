@@ -26,6 +26,7 @@ import 'features/collection/logic/package_payload_codec.dart';
 import 'features/collection/presentation/flow/package_payload_keys.dart';
 import 'features/sync/presentation/server_sync_tab.dart';
 import 'features/history/history_local_actions.dart';
+import 'features/history/package_admin_link.dart';
 import 'features/history/package_delivery_style.dart';
 import 'features/history/package_manifest_export.dart';
 import 'features/help/presentation/help_screen.dart';
@@ -1021,6 +1022,14 @@ Widget _packageHistoryDetailBody(
               '${loc.photos}: ${photos.length}',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
+            if (pkg.serverDeliveryState == 'completed') ...[
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: () => openPackageAdminCard(context, pkg),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: Text(loc.openInAdmin),
+              ),
+            ],
           ],
         ),
       ),

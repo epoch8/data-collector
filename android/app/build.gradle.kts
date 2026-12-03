@@ -49,11 +49,11 @@ android {
     productFlavors {
         create("local") {
             dimension = "firebase"
-            resValue("string", "app_name", "КалмГУ")
+            resValue("string", "app_name", "ЗооТех")
         }
         create("prod") {
             dimension = "firebase"
-            resValue("string", "app_name", "КалмГУ")
+            resValue("string", "app_name", "ЗооТех")
         }
     }
 

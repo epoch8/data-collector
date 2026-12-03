@@ -1,11 +1,11 @@
 {
-    "name": "КалмГУ Data Collector",
-    "short_name": "КалмГУ",
+    "name": "ЗооТех",
+    "short_name": "ЗооТех",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
     "theme_color": "#3E63B8",
-    "description": "КалмГУ Data Collector",
+    "description": "ЗооТех",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

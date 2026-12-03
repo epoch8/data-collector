@@ -17,8 +17,7 @@ class AppLocalizations {
 
   bool get _isRu => locale.languageCode.toLowerCase().startsWith('ru');
 
-  String get appTitle =>
-      _isRu ? 'КалмГУ Сборщик данных' : 'KalmSU Data Collector';
+  String get appTitle => 'ЗооТех';
   String get languageCodeLabel => _isRu ? 'RU' : 'EN';
   String get languageToggleTooltip =>
       _isRu ? 'Switch to English' : 'Переключить на русский';
@@ -139,6 +138,13 @@ class AppLocalizations {
       _isRu ? 'Скачать JSON манифеста' : 'Download manifest JSON';
   String get deleteFromDevice =>
       _isRu ? 'Удалить с устройства' : 'Delete from device';
+  String get openInAdmin => _isRu ? 'Открыть в админке' : 'Open in admin';
+  String get adminLinkUnavailable => _isRu
+      ? 'Адрес сервера не задан, ссылку на карточку собрать нельзя.'
+      : 'Server address is not set, so the card link cannot be built.';
+  String get adminLinkOpenFailed => _isRu
+      ? 'Не удалось открыть карточку в браузере.'
+      : 'Could not open the card in the browser.';
   String get photosLower => _isRu ? 'фото' : 'photos';
   String get noId => _isRu ? 'без-id' : 'no-id';
   String get projectMissingInConfig =>
