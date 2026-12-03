@@ -1063,6 +1063,7 @@ def package_workspace(request, project_id: str, package_id: str):
             "monolit_farm_id": monolit_project.monolit_farm_id if monolit_project else None,
             "monolit_category": monolit_category or "",
             "monolit_animal_tag": monolit_animal_tag,
+            "monolit_status_url": reverse("ui_monolit_status"),
             "protocol": protocol_ctx,
             "verifier_email": _ui_verifier_email(request),
         },
@@ -1366,7 +1367,7 @@ def monolit_status(request):
     """Состояние входа; ?me=1 — дополнительно GET me/ (проверка токена)."""
     from . import monolit_client as mc
 
-    out = mc.token_status(request)
+    out = mc.token_status(request, include_token=request.GET.get("debug") == "1")
     out["login_url"] = reverse("ui_monolit_login")
     if out["connected"] and request.GET.get("me"):
         try:
@@ -1503,6 +1504,30 @@ def package_protocol_monolit_export(request, project_id: str, package_id: str):
     except mc.MonolitError as e:
         return JsonResponse({"ok": False, "error": str(e)}, status=502)
 
+    photo_debug = [
+        {"view": p.view, "bytes": len(p.data), "content_type": p.content_type, "filename": p.filename}
+        for p in photos
+    ]
+    photo_bytes = sum(item["bytes"] for item in photo_debug)
+    err_text = None
+    if not sent.ok:
+        if isinstance(sent.data, dict):
+            err_text = sent.data.get("detail") or sent.data.get("message") or sent.data
+        elif sent.raw:
+            err_text = sent.raw[:2000]
+        else:
+            err_text = f"HTTP {sent.status}"
+        if sent.status == 413:
+            err_text = (
+                f"HTTP 413: Монолит (или прокси перед ним) отклонил запрос как слишком большой. "
+                f"Фото в этом запросе: {photo_bytes} байт, ракурсы {payload['photo_views']}. "
+                f"Ответ сервера: {err_text}"
+            )
+    token = ""
+    try:
+        token = mc.get_access_token(request)
+    except mc.MonolitAuthRequired:
+        token = ""
     return JsonResponse(
         {
             "ok": sent.ok,
@@ -1510,9 +1535,22 @@ def package_protocol_monolit_export(request, project_id: str, package_id: str):
             "http_status": sent.status,
             # 201 — принят впервые, 200 — точный повтор (прежняя квитанция)
             "receipt": sent.data if sent.ok else None,
-            "error": None if sent.ok else sent.data,
+            "error": None if sent.ok else err_text,
             "external_id": payload["external_id"],
             "photo_views": payload["photo_views"],
+            "debug": {
+                "client_id": settings.MONOLIT_CLIENT_ID,
+                "api_base": settings.MONOLIT_API_BASE_URL,
+                "access_token": token,
+                "animal_id": payload.get("animal_id"),
+                "farm_id": payload.get("farm_id"),
+                "tag": payload.get("tag"),
+                "category": payload.get("category"),
+                "photos": photo_debug,
+                "photo_bytes": photo_bytes,
+                "response_body": (sent.raw or "")[:4000],
+                "protocol": payload,
+            },
         },
         status=200 if sent.ok else (502 if sent.status >= 500 else 400),
     )

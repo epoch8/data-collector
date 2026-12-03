@@ -155,6 +155,28 @@
 
   var monolitBtn = document.getElementById("pkgMonolitExport");
   var monolitOut = document.getElementById("pkgMonolitResult");
+  var monolitToken = document.getElementById("pkgMonolitToken");
+  if (monolitToken) {
+    var statusUrl = monolitToken.getAttribute("data-status-url");
+    if (statusUrl) {
+      fetch(statusUrl + (statusUrl.indexOf("?") >= 0 ? "&" : "?") + "debug=1", {
+        headers: { Accept: "application/json" },
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && data.access_token) {
+            monolitToken.value = data.access_token;
+          } else if (data && data.connected) {
+            monolitToken.value = "Сессия есть, токен не вернулся. client_id=" + (data.client_id || "");
+          } else {
+            monolitToken.value = "Не войдено в Монолит. Нажмите экспорт — откроется вход.";
+          }
+        })
+        .catch(function () {
+          monolitToken.value = "Не удалось прочитать статус входа.";
+        });
+    }
+  }
   if (monolitBtn && monolitOut) {
     monolitBtn.addEventListener("click", function () {
       var csrf = document.querySelector("#pkgForm input[name=csrfmiddlewaretoken]");
@@ -178,6 +200,9 @@
             return;
           }
           monolitOut.textContent = JSON.stringify(res.data, null, 2);
+          if (monolitToken && res.data && res.data.debug && res.data.debug.access_token) {
+            monolitToken.value = res.data.debug.access_token;
+          }
         })
         .catch(function (err) {
           monolitOut.textContent = String(err);

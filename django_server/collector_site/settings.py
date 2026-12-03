@@ -166,7 +166,7 @@ MONOLIT_API_BASE_URL = os.environ.get("MONOLIT_API_BASE_URL", "").strip() or (
     f"{MONOLIT_BASE_URL}/api/v2/measurements/"
 )
 MONOLIT_CLIENT_ID = (
-    os.environ.get("MONOLIT_CLIENT_ID", "").strip() or "monolit-field-measurements"
+    os.environ.get("MONOLIT_CLIENT_ID", "").strip() or "monolit-zootech"
 )
 MONOLIT_REDIRECT_URI = os.environ.get("MONOLIT_REDIRECT_URI", "").strip()
 MONOLIT_HTTP_TIMEOUT_SEC = float(os.environ.get("MONOLIT_HTTP_TIMEOUT_SEC", "30"))
