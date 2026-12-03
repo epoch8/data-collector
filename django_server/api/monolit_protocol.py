@@ -120,7 +120,10 @@ class MonolitPhotoPart:
 # Лимиты API v2: JPEG/PNG, до 5 МиБ и 24 млн пикселей на файл.
 MONOLIT_MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MONOLIT_MAX_PHOTO_PIXELS = 24_000_000
-_JPEG_QUALITIES = (85, 75, 65, 55, 45, 35)
+# nginx перед API отвечает 413 уже на ~17 МиБ. Дефолтный client_max_body_size — 1 МиБ,
+# поэтому сумма всех фото держится ниже, с запасом на JSON протокола и multipart.
+MONOLIT_MAX_TOTAL_PHOTO_BYTES = 700 * 1024
+_JPEG_QUALITIES = (55, 45, 35, 28, 22)
 
 
 @dataclass(frozen=True)
@@ -143,16 +146,25 @@ def _fit_pixel_budget(width: int, height: int, max_pixels: int) -> tuple[int, in
     return max(1, int(width * scale)), max(1, int(height * scale))
 
 
+def _edge_for_byte_budget(max_bytes: int) -> int:
+    """Длинная сторона, с которой начинаем ужимание под заданный размер файла."""
+    if max_bytes <= 200_000:
+        return 1280
+    if max_bytes <= 800_000:
+        return 1600
+    return 4096
+
+
 def compress_photo_for_monolit(
     data: bytes,
     *,
     max_bytes: int = MONOLIT_MAX_PHOTO_BYTES,
     max_pixels: int = MONOLIT_MAX_PHOTO_PIXELS,
 ) -> tuple[bytes, str]:
-    """Сжать кадр под лимиты Монолита.
+    """Сжать кадр под лимиты Монолита и под бюджет одного файла.
 
     Если исходник уже JPEG/PNG, влезает в байты и в пиксели — возвращается как есть.
-    Иначе — JPEG: сначала ужимаем сторону под max_pixels, затем качество, при нужде ещё масштаб.
+    Иначе — JPEG: сторона под пиксели и под бюджет, затем качество, при нужде ещё масштаб.
     """
     from PIL import Image, ImageOps
 
@@ -183,12 +195,18 @@ def compress_photo_for_monolit(
         image = image.convert("RGB")
 
     width, height = _fit_pixel_budget(*image.size, max_pixels)
+    long_edge = max(width, height)
+    edge_cap = _edge_for_byte_budget(max_bytes)
+    if long_edge > edge_cap:
+        scale = edge_cap / long_edge
+        width = max(1, int(width * scale))
+        height = max(1, int(height * scale))
     if (width, height) != image.size:
         image = image.resize((width, height), Image.Resampling.LANCZOS)
 
     best: bytes | None = None
     work = image
-    for _shrink in range(6):
+    for _shrink in range(12):
         for quality in _JPEG_QUALITIES:
             buf = io.BytesIO()
             work.save(buf, format="JPEG", quality=quality, optimize=True)
@@ -197,9 +215,8 @@ def compress_photo_for_monolit(
                 best = encoded
             if len(encoded) <= max_bytes:
                 return encoded, "image/jpeg"
-        # всё ещё больше лимита — уменьшить сторону
-        nw = max(1, int(work.size[0] * 0.75))
-        nh = max(1, int(work.size[1] * 0.75))
+        nw = max(1, int(work.size[0] * 0.7))
+        nh = max(1, int(work.size[1] * 0.7))
         if (nw, nh) == work.size:
             break
         work = work.resize((nw, nh), Image.Resampling.LANCZOS)
@@ -217,13 +234,22 @@ def prepare_monolit_photos(
     parts: list[MonolitPhotoPart],
     blobs: dict[str, bytes],
 ) -> list[MonolitPhotoFile]:
-    """Сжать выбранные ракурсы. Ключ blobs — logical path медиа."""
+    """Сжать выбранные ракурсы так, чтобы сумма файлов влезла в лимит nginx.
+
+    Ключ blobs — logical path медиа. Бюджет делится поровну между ракурсами.
+    """
     out: list[MonolitPhotoFile] = []
+    per_file = MONOLIT_MAX_PHOTO_BYTES
+    if parts:
+        per_file = min(
+            MONOLIT_MAX_PHOTO_BYTES,
+            max(1, MONOLIT_MAX_TOTAL_PHOTO_BYTES // len(parts)),
+        )
     for part in parts:
         raw = blobs.get(part.media.path)
         if raw is None:
             raise ValueError(f"нет файла для ракурса {part.view}: {part.media.path}")
-        data, content_type = compress_photo_for_monolit(raw)
+        data, content_type = compress_photo_for_monolit(raw, max_bytes=per_file)
         ext = "jpg" if content_type == "image/jpeg" else "png"
         out.append(
             MonolitPhotoFile(

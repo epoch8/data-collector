@@ -10,6 +10,7 @@ from django.test import SimpleTestCase
 from api.monolit_protocol import (
     METRIC_CODE_BY_FIELD,
     MONOLIT_MAX_PHOTO_BYTES,
+    MONOLIT_MAX_TOTAL_PHOTO_BYTES,
     MONOLIT_METRIC_CODES,
     MONOLIT_TRAIT_CODES,
     PHOTO_VIEW_BY_FIELD,
@@ -258,4 +259,19 @@ class CompressPhotoTests(SimpleTestCase):
         files = prepare_monolit_photos(parts, blobs)
         self.assertEqual([f.view for f in files], ["left", "front", "top"])
         self.assertTrue(all(f.content_type == "image/jpeg" for f in files))
-        self.assertTrue(all(len(f.data) <= MONOLIT_MAX_PHOTO_BYTES for f in files))
+        self.assertLessEqual(
+            sum(len(f.data) for f in files), MONOLIT_MAX_TOTAL_PHOTO_BYTES
+        )
+
+    def test_prepare_shrinks_large_photos_under_nginx_budget(self):
+        draft = _draft_cow()
+        parts = select_photo_parts(draft)
+        blobs = {
+            part.media.path: _jpeg_bytes(2400, 1800, noise=True) for part in parts
+        }
+        files = prepare_monolit_photos(parts, blobs)
+        per_file = MONOLIT_MAX_TOTAL_PHOTO_BYTES // len(parts)
+        self.assertTrue(all(len(f.data) <= per_file for f in files))
+        self.assertLessEqual(
+            sum(len(f.data) for f in files), MONOLIT_MAX_TOTAL_PHOTO_BYTES
+        )
