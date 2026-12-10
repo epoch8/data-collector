@@ -260,23 +260,18 @@ def clear_token(request) -> None:
     request.session.pop(SESSION_TOKEN_KEY, None)
 
 
-def token_status(request, *, include_token: bool = False) -> dict[str, Any]:
+def token_status(request) -> dict[str, Any]:
     tok = request.session.get(SESSION_TOKEN_KEY)
     if not isinstance(tok, dict) or not tok.get("access_token"):
         return {"connected": False}
     left = int(float(tok.get("expires_at") or 0) - time.time())
-    out: dict[str, Any] = {
+    return {
         "connected": left > 0 or bool(tok.get("refresh_token")),
         "expires_in": max(left, 0),
         "can_refresh": bool(tok.get("refresh_token")),
         "client_id": settings.MONOLIT_CLIENT_ID,
         "api_base": settings.MONOLIT_API_BASE_URL,
     }
-    # Временно: токен в ответе, чтобы подставить его в Swagger / локальный запрос.
-    if include_token:
-        out["access_token"] = tok.get("access_token") or ""
-        out["scope"] = tok.get("scope") or ""
-    return out
 
 
 def get_access_token(request) -> str:

@@ -1063,7 +1063,6 @@ def package_workspace(request, project_id: str, package_id: str):
             "monolit_farm_id": monolit_project.monolit_farm_id if monolit_project else None,
             "monolit_category": monolit_category or "",
             "monolit_animal_tag": monolit_animal_tag,
-            "monolit_status_url": reverse("ui_monolit_status"),
             "protocol": protocol_ctx,
             "verifier_email": _ui_verifier_email(request),
         },
@@ -1367,7 +1366,7 @@ def monolit_status(request):
     """Состояние входа; ?me=1 — дополнительно GET me/ (проверка токена)."""
     from . import monolit_client as mc
 
-    out = mc.token_status(request, include_token=request.GET.get("debug") == "1")
+    out = mc.token_status(request)
     out["login_url"] = reverse("ui_monolit_login")
     if out["connected"] and request.GET.get("me"):
         try:
@@ -1523,11 +1522,6 @@ def package_protocol_monolit_export(request, project_id: str, package_id: str):
                 f"Фото в этом запросе: {photo_bytes} байт, ракурсы {payload['photo_views']}. "
                 f"Ответ сервера: {err_text}"
             )
-    token = ""
-    try:
-        token = mc.get_access_token(request)
-    except mc.MonolitAuthRequired:
-        token = ""
     return JsonResponse(
         {
             "ok": sent.ok,
@@ -1541,7 +1535,6 @@ def package_protocol_monolit_export(request, project_id: str, package_id: str):
             "debug": {
                 "client_id": settings.MONOLIT_CLIENT_ID,
                 "api_base": settings.MONOLIT_API_BASE_URL,
-                "access_token": token,
                 "animal_id": payload.get("animal_id"),
                 "farm_id": payload.get("farm_id"),
                 "tag": payload.get("tag"),

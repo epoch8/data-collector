@@ -212,9 +212,6 @@
             · {% trans "ID животного" %}: <code>{{ monolit_animal_tag|default:"—" }}</code>
             · {% trans "категория" %}: <code>{{ monolit_category|default:"—" }}</code>
           </p>
-          <label class="form-label small mb-1" for="pkgMonolitToken">{% trans "Токен Монолита (временно, для Swagger / локальной проверки)" %}</label>
-          <textarea id="pkgMonolitToken" class="form-control font-monospace small mb-2" rows="3" readonly
-                    data-status-url="{{ monolit_status_url }}"></textarea>
           <pre id="pkgMonolitResult" class="small ui-code-block rounded p-2 mb-3" hidden></pre>
 
           <div class="pkg-protocol__layout">
